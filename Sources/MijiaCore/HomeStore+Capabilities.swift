@@ -177,6 +177,7 @@ extension HomeStore {
         }
         if changed { persistIndexedDevices() }
         if enableSafetyAlerts,
+           snapshotGeneration != listeningSnapshotGeneration,
            !report.safetyDevices.isEmpty,
            report.safetyDevices != previousSafetyDevices {
             let alerts = evaluateSafetyAlerts(now: Date())
