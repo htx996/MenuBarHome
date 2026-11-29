@@ -35,6 +35,7 @@ export function isHaBlockedRequestError(error: unknown): error is HaBlockedReque
   );
 }
 
+export const DISABLED_CONNECTIONS_STORAGE_KEY = "menumijia.windows.disabledConnections.v1";
 export const CAPABILITY_SELECTION_STORAGE_KEY = "menumijia.windows.capabilitySelection.v1";
 
 const HA_NATIVE_CANCEL_READY = true;
@@ -98,27 +99,88 @@ export function haConnectionScope(haBaseURL?: string | null, _haToken?: string |
   return normalized ? `ha:${normalized}` : null;
 }
 
+export interface DisabledConnectionsStorageEnvelope {
+  readonly migrationComplete: boolean;
+  readonly disabledAccountIds: readonly string[];
+  readonly disabledHaScopes: readonly string[];
+  readonly rawRecord: Readonly<Record<string, unknown>>;
+}
+
+export interface DisabledConnectionsStorageReadResult {
+  readonly parsed: DisabledConnectionsStorageEnvelope | null;
+  readonly corruptRaw: string | null;
+  readonly readError: boolean;
+  readonly fromLegacy: boolean;
+}
+
+const normalizeHaScopeRaw = (raw: string): string => haConnectionScope(raw) ?? (raw.startsWith("ha:") ? raw : `ha:${raw}`);
+
+function parseDisabledConnectionsEnvelope(raw: string): DisabledConnectionsStorageEnvelope | null {
+  try {
+    const val: unknown = JSON.parse(raw);
+    if (typeof val !== "object" || val === null || Array.isArray(val)) return null;
+    const rec = val as Record<string, unknown>;
+    if (
+      rec["schemaVersion"] !== 1 ||
+      rec["migrationComplete"] !== true ||
+      !Array.isArray(rec["disabledMiAccountIds"]) ||
+      !rec["disabledMiAccountIds"].every((x) => typeof x === "string") ||
+      (rec["disabledHaScopes"] !== undefined && (!Array.isArray(rec["disabledHaScopes"]) || !rec["disabledHaScopes"].every((x) => typeof x === "string")))
+    ) {
+      return null;
+    }
+    return {
+      migrationComplete: true,
+      disabledAccountIds: rec["disabledMiAccountIds"] as string[],
+      disabledHaScopes: Array.isArray(rec["disabledHaScopes"])
+        ? rec["disabledHaScopes"].filter((x): x is string => typeof x === "string" && x.length > 0).map(normalizeHaScopeRaw)
+        : [],
+      rawRecord: rec,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function readDisabledConnectionsStorage(storage?: HaGateStorageLike | null): DisabledConnectionsStorageReadResult {
+  const empty: DisabledConnectionsStorageReadResult = { parsed: null, corruptRaw: null, readError: false, fromLegacy: false };
+  const backing = storage === undefined ? defaultStorage() : storage;
+  if (!backing) return empty;
+  let currentRaw: string | null = null;
+  let legacyRaw: string | null = null;
+  try {
+    currentRaw = backing.getItem(DISABLED_CONNECTIONS_STORAGE_KEY);
+    if (currentRaw === null) {
+      legacyRaw = backing.getItem(CAPABILITY_SELECTION_STORAGE_KEY);
+    }
+  } catch {
+    return { ...empty, readError: true };
+  }
+  if (currentRaw !== null) {
+    const parsed = parseDisabledConnectionsEnvelope(currentRaw);
+    return parsed !== null ? { ...empty, parsed } : { ...empty, corruptRaw: currentRaw };
+  }
+  if (legacyRaw !== null) {
+    const parsed = parseDisabledConnectionsEnvelope(legacyRaw);
+    return parsed !== null ? { ...empty, parsed, fromLegacy: true } : { ...empty, corruptRaw: legacyRaw, fromLegacy: true };
+  }
+  return empty;
+}
+
+export function getDisabledConnectionsStorageFailure(storage?: HaGateStorageLike | null): string | null {
+  const result = readDisabledConnectionsStorage(storage);
+  return result.readError ? "capability_selection_read_error" : result.corruptRaw !== null ? "corrupt_capability_selection_storage" : null;
+}
+
 export function isHaScopeDisabledInStorage(
   scope: string | null | undefined,
   storage?: HaGateStorageLike | null,
 ): boolean {
   if (!scope) return false;
   const normalizedScope = scope.startsWith("ha:") ? haConnectionScope(scope.slice(3)) ?? scope : haConnectionScope(scope) ?? scope;
-  const backing = storage === undefined ? defaultStorage() : storage;
-  if (!backing) return false;
-  try {
-    const raw = backing.getItem(CAPABILITY_SELECTION_STORAGE_KEY);
-    if (!raw) return false;
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return false;
-    const rec = parsed as Record<string, unknown>;
-    if (rec["schemaVersion"] !== 1 || rec["migrationComplete"] !== true) return false;
-    const list = rec["disabledHaScopes"];
-    if (!Array.isArray(list)) return false;
-    return list.some((item) => typeof item === "string" && (haConnectionScope(item) ?? item) === normalizedScope);
-  } catch {
-    return false;
-  }
+  const result = readDisabledConnectionsStorage(storage);
+  if (result.readError || result.corruptRaw !== null) return true;
+  return result.parsed?.disabledHaScopes.some((item) => (haConnectionScope(item) ?? item) === normalizedScope) ?? false;
 }
 
 export interface HaDrainReadyMeta {

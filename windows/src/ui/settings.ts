@@ -5,13 +5,17 @@ import {
   PINNED_DEVICE_SOURCES_STORAGE_KEY,
   ROOM_IDENTITY_REGISTRY_STORAGE_KEY,
 } from "../core/dualSourceProvider.js";
+import { getDisabledConnectionsStorageFailure } from "../core/haTransportGate.js";
 import { homeAssistantIdentity, parseCachedHAHome } from "../core/homeAssistant.js";
 import {
   hasCorruptMiAccountIndex,
   hasSecondaryMiAccountsInIndex,
   MI_ACCOUNTS_INDEX_STORAGE_KEY,
 } from "../core/miAccountsStore.js";
-import { MI_ACCOUNT_CAPABILITY_STORAGE_KEY } from "../core/miAccountControl.js";
+import {
+  CAPABILITY_SELECTION_STORAGE_KEY,
+  MI_ACCOUNT_CAPABILITY_STORAGE_KEY,
+} from "../core/miAccountControl.js";
 import { normalizeMiCloudRegion } from "../core/miCloudClient.js";
 import type { SmartDevice } from "../core/models.js";
 import {
@@ -71,6 +75,7 @@ export function upgradeCachedDevices(devices: SmartDevice[], migrateLegacyFridge
 const AUXILIARY_LOCAL_DATA_KEYS = [
   MI_ACCOUNTS_INDEX_STORAGE_KEY,
   MI_ACCOUNT_CAPABILITY_STORAGE_KEY,
+  CAPABILITY_SELECTION_STORAGE_KEY,
   DUAL_SOURCE_ENABLED_STORAGE_KEY,
   PINNED_DEVICE_SOURCES_STORAGE_KEY,
   CANONICAL_DEVICE_REGISTRY_STORAGE_KEY,
@@ -142,6 +147,7 @@ export function evaluateLegacyOnboardingMigration(
   const readFailure =
     loaded.settingsReadError ??
     options.identityReadFailure ??
+    getDisabledConnectionsStorageFailure() ??
     (hasCorruptMiAccountIndex() ? "corrupt_mi_accounts_index" : null);
   if (readFailure) {
     return {
