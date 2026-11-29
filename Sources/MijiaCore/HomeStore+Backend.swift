@@ -674,7 +674,6 @@ extension HomeStore {
             }
             isApplyingProviderSnapshot = false
             let sampleNow = Date()
-            scheduleRaycastSnapshotExport()
             let shouldRecordHistory = devicesChanged
                 || backendsChanged
                 || lastHistoryRecordAt == nil
@@ -848,7 +847,6 @@ extension HomeStore {
         var ids = SwitchLightMarks.load(defaults: userDefaults)
         guard ids.insert(deviceId).inserted else { return }
         SwitchLightMarks.save(ids, defaults: userDefaults)
-        scheduleRaycastSnapshotExport()
     }
 
     /// Restores the confirmation for a marked wall switch, from the device menu (#104).
@@ -856,7 +854,6 @@ extension HomeStore {
         var ids = SwitchLightMarks.load(defaults: userDefaults)
         guard ids.remove(deviceId) != nil else { return }
         SwitchLightMarks.save(ids, defaults: userDefaults)
-        scheduleRaycastSnapshotExport()
     }
 
     func devicesWithAliases(_ input: [SmartDevice], overrides: [String: String]? = nil) -> [SmartDevice] {
@@ -1426,8 +1423,6 @@ extension HomeStore {
         revokeCloudConsent()
         HAPlaintextConsent.revokeAll(defaults: userDefaults)
         haPlaintextPrompt = nil
-        // The Spotlight index must not outlive the credentials that produced it (#575).
-        clearSpotlightIndex()
         if complete {
             _ = ConnectionRemovalStore.clearAll(defaults: userDefaults)
             syncPendingConnectionRemovals()
