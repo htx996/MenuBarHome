@@ -452,7 +452,6 @@ export function signOutXiaomiAccount(host: MenuMijiaWindowsApp): void {
       !hasMultiAccounts &&
       !isDualSourceEnabled(host);
     if (retryOnly && !hasPendingMiVaultDeletion()) {
-      host.cameraLive.discardRetainedCloudSessions();
       return;
     }
     setPendingMiVaultDeletion(true);
@@ -464,7 +463,6 @@ export function signOutXiaomiAccount(host: MenuMijiaWindowsApp): void {
           wasXiaomiMode,
         })
       : { transitionedToHASingleSource: false };
-    host.cameraLive.discardRetainedCloudSessions();
     host.settings.miSession = null;
     host.settings.cachedXiaomiDevices = [];
     host.settings.selectedHomeId = null;
