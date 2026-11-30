@@ -40,12 +40,6 @@
   <a href="CHANGELOG.md">更新日志</a>
 </p>
 
-<p align="center">
-  <img src="docs/assets/readme-v3/keyboard-search.gif" alt="macOS 演示：按 ⌥M 呼出面板，输入 sftd 找到书房台灯，回车开灯" width="420">
-</p>
-
-<p align="center"><sub>按 <code>⌥M</code> 呼出面板，敲 <code>sftd</code>（书房台灯的拼音首字母），回车开灯。画面来自 macOS 演示模式，设备均为虚拟。</sub></p>
-
 **三步上手：** [安装](#1-安装)（Homebrew、DMG，或 Windows 安装包）→ [连接](#2-连接你的家)（扫一个二维码，或先用不需要账号的演示模式）→ 按 `⌥M`（Windows 是 `Alt+M`）。
 
 > [!NOTE]
@@ -148,10 +142,6 @@ macOS 与 Windows 共享清晰一致的四栏侧边设置结构：**常规**、*
 ### 一键全关，随时撤销
 
 出门或睡前，按住「全关」0.6 秒，当前视图里允许关闭且处于开启状态的设备会一起关掉。插座、扫地机、家电与阀门默认不参与（可在设置中按设备调整），窗帘开合类与摄像机永不参与「全关」。关完后底部出现 10–15 秒「撤销」横幅，点一下就能恢复原样。
-
-<p align="center">
-  <img src="docs/assets/readme-v3/all-off-undo.gif" alt="macOS 演示：按住全关关掉 3 台设备，插座保持开启，再点撤销全部恢复" width="420">
-</p>
 
 ---
 

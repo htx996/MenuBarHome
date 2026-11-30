@@ -40,12 +40,6 @@ English | [简体中文](README.zh-CN.md)
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-<p align="center">
-  <img src="docs/assets/readme-v3/keyboard-search.gif" alt="macOS demo: press Option-M, type sftd to find the study desk lamp, and press Return to turn it on" width="420">
-</p>
-
-<p align="center"><sub>Press <code>⌥M</code>, type <code>sftd</code> (the pinyin initials of 书房台灯, "study desk lamp"), and hit Return. Recorded in macOS demo mode with virtual devices; the interface shown is in Chinese.</sub></p>
-
 **Three steps:** [install](#1-install) (Homebrew, DMG, or the Windows installer) → [connect](#2-connect-your-home) (scan one QR code, or try the Demo with no account) → press `⌥M` (`Alt+M` on Windows).
 
 > [!NOTE]
@@ -148,10 +142,6 @@ macOS and Windows share the same 4-category Settings sidebar — **General**, **
 ### All Off, with Undo
 
 Heading out or going to bed? Hold All Off for 0.6 seconds and every eligible device that's on in the current view switches off. Plugs, robot vacuums, appliances, and valves sit it out by default (configurable per device in Settings), while covers and cameras never participate in All Off. A 10–15 second Undo banner appears right after; one tap restores the way things were.
-
-<p align="center">
-  <img src="docs/assets/readme-v3/all-off-undo.gif" alt="macOS demo: hold All Off to turn off three devices while the plug stays on, then tap Undo to restore them" width="420">
-</p>
 
 ---
 
