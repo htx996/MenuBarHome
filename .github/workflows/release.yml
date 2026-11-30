@@ -44,6 +44,11 @@ jobs:
           fetch-tags: true
           persist-credentials: false
 
+      # Use the same lint engine as ci.yml: scripts/check.sh's grep fallback is coarser
+      # than the rg branch and false-positives on closures inside return tuples.
+      - name: Install ripgrep
+        run: bash scripts/install_ripgrep.sh
+
       - name: Verify tag, VERSION, commit, and Windows version metadata
         id: check
         env:
@@ -98,6 +103,10 @@ jobs:
           # build_app.sh derives CFBundleVersion from `git rev-list --count HEAD`; a shallow
           # clone would stamp every release with build 1.
           fetch-depth: 0
+
+      # scripts/release.sh runs check.sh --lint-only; install rg before any signing step.
+      - name: Install ripgrep
+        run: bash scripts/install_ripgrep.sh
 
       # macos-26-intel ships Xcode 26.6 (17F113).
       - name: Select Xcode 26.6
