@@ -240,7 +240,7 @@ public struct MiAccountSection: View {
             guard Self.shouldAutoStartQRLogin(
                 autoStartsQRLogin: autoStartsQRLogin,
                 homeBackend: store.homeBackend,
-                miSessionShowsExpired: store.miSessionShowsExpired
+                miSessionShowsExpired: store.miSessionShowsExpired || store.miSessionShowsLoginRefused426
             ), case .idle = phase else { return }
             startQRLogin()
         }
@@ -261,7 +261,8 @@ public struct MiAccountSection: View {
             startQRLogin()
         }
         .onChange(of: store.homeBackend) { _, backend in
-            if autoStartsQRLogin, backend != .xiaomiCloud {
+            if autoStartsQRLogin, backend != .xiaomiCloud,
+               !store.miSessionShowsExpired, !store.miSessionShowsLoginRefused426 {
                 cancelLogin()
             }
         }
@@ -365,7 +366,8 @@ public struct MiAccountSection: View {
         let disconnectReason: String? = {
             guard isEnabled else { return nil }
             if let account, case .disconnected(let reason) = store.miAccountStatuses[account.id], !reason.isEmpty { return reason }
-            if case .disconnected(let reason) = store.connectionStatus, !reason.isEmpty { return reason }
+            if case .disconnected(let reason) = store.sourceStatuses[.xiaomiCloud], !reason.isEmpty { return reason }
+            if !store.hasEnabledHASource, case .disconnected(let reason) = store.connectionStatus, !reason.isEmpty { return reason }
             return expiryState == .expired ? MiCloudError.sessionExpired.localizedDescription : nil
         }()
         let needsRescan = isEnabled && (disconnectReason != nil || expiryState != .valid)
