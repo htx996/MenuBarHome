@@ -62,13 +62,14 @@ import {
   type MiotPropKey,
 } from "../core/miCloudClient.js";
 import { facetTitle, facetValue } from "../core/miotFacetText.js";
-import type {
-  DeviceCommand,
-  DeviceIntent,
-  DeviceKind,
-  FacetControl,
-  HomeScene,
-  SmartDevice,
+import {
+  isRetainedOffline,
+  type DeviceCommand,
+  type DeviceIntent,
+  type DeviceKind,
+  type FacetControl,
+  type HomeScene,
+  type SmartDevice,
 } from "../core/models.js";
 import { applyCommandToDevices } from "../core/commandEffects.js";
 import {
@@ -1112,6 +1113,10 @@ function isPureSpeakerTextCommand(dev: SmartDevice | null, command: DeviceComman
   );
 }
 
+function isDualSourceMiDisconnected(host: MenuMijiaWindowsApp): boolean {
+  return isDualSourceEnabled(host) && getHostDualSourceState(host)?.activeBackends.has("xiaomiCloud") === false;
+}
+
 /**
  * A Mi cloud scene id names its cloud home. Running it from another home would drive rooms the
  * user is not looking at, so a selected home only accepts scenes that belong to it. With no home
@@ -1164,6 +1169,11 @@ export async function applyCommand(
     }
   }
   if (command.kind === "activateScene" && miSceneAccount(command.entityId) !== null) {
+    if (isDualSourceMiDisconnected(host)) {
+      host.replyBanner = { text: tr3("米家云暂不可用，无法执行米家场景", "米家雲暫不可用，無法執行米家場景", "Xiaomi Cloud is unavailable; cannot run Xiaomi scene", undefined, host.settings.interfaceLanguage), source: t("控制失败"), isError: true };
+      renderHostImmediate(host);
+      return false;
+    }
     const scene = host.scenes.find((row) => row.entityId === command.entityId && row.miScene);
     if (
       !scene ||
@@ -1193,7 +1203,7 @@ export async function applyCommand(
       return false;
     }
     if (sourceRevision !== host.sourceRevision ||
-        homeRevision !== host.homeRevision || !miSceneBelongsToSelectedHome(host, scene) ||
+        homeRevision !== host.homeRevision || isDualSourceMiDisconnected(host) || !miSceneBelongsToSelectedHome(host, scene) ||
         !host.scenes.some((row) => row.entityId === scene.entityId && row.miScene &&
           row.miScene.ownerUid === scene.miScene?.ownerUid)) return false;
   }
@@ -1539,6 +1549,11 @@ async function dispatchCloudCommand(
       if (gateFailure !== null) {
         throw new CapabilityGateError(gateFailure.reason, host.settings?.interfaceLanguage);
       }
+      // The grace period can end while the command waits, leaving only a retained offline card.
+      const target = currentTargetId === null ? undefined : host.devices.find((d) => d.id === currentTargetId);
+      if (isDualSourceEnabled(host) && target && isRetainedOffline(target)) {
+        throw new BeforeSendRefusalError(t("离线"));
+      }
     }
     const refusal = revalidateBeforeSend?.() ?? null;
     if (refusal !== null) throw new BeforeSendRefusalError(refusal);
@@ -1617,6 +1632,7 @@ function buildXiaomiHomeProvider(host: MenuMijiaWindowsApp): HomeCommandProvider
   // The entity id alone only names the account; the provider must also refuse a scene of a home
   // the user has already left (a two-tap confirm or a URL command can outlive the switch).
   const sceneForEntityInSelectedHome = (entityId: string) => {
+    if (isDualSourceMiDisconnected(host)) return undefined;
     const scene = sceneForEntity(entityId);
     return scene && miSceneBelongsToSelectedHome(host, scene) ? scene : undefined;
   };
