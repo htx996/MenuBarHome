@@ -996,6 +996,7 @@ export class MenuMijiaWindowsApp {
           ...child,
           home: { rooms: [], devices: [], environmentReadings: [], scenes: [] },
           rawDevices: [],
+          outOfScopeIdentities: undefined,
           lightGroupOwners: new Map(),
         };
       }
