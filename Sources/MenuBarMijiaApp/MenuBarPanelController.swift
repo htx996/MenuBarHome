@@ -66,6 +66,8 @@ final class MenuBarPanelController: NSObject {
     private(set) var panelWindow: MenuBarPanel?
     /// Theme of the root view currently installed in `panelWindow`; nil until the first open.
     private(set) var hostedPanelTheme: PanelTheme?
+    var sharingPrivacy: ScreenSharingPrivacy = .shared
+    private var panelGeometryObservers: [NSObjectProtocol] = []
 
     /// Tests switch this off so `swift test` shows the window without stealing key status or focus
     /// from the terminal; the app keeps it on, which is what makes the panel key like the extra was.
@@ -277,6 +279,10 @@ final class MenuBarPanelController: NSObject {
         suppressResignActiveHideUntil = 0
         suppressStatusItemReopenUntil = 0
         resignActiveAwaitingMonitorMouseDown = false
+        for observer in panelGeometryObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        panelGeometryObservers.removeAll()
         for observer in observers {
             NotificationCenter.default.removeObserver(observer)
         }
@@ -883,8 +889,20 @@ final class MenuBarPanelController: NSObject {
 
     /// Creates the window on demand and records it. Presentation only reads `panelWindow`.
     func ensurePanelWindow(theme: PanelTheme) -> MenuBarPanel {
-        if let panelWindow { return panelWindow }
-        let panel = Self.makePanel(theme: theme)
+        if let existing = panelWindow {
+            if sharingPrivacy.windowMatchesPreference(existing) {
+                return existing
+            }
+            for observer in panelGeometryObservers {
+                NotificationCenter.default.removeObserver(observer)
+            }
+            panelGeometryObservers.removeAll()
+            existing.orderOut(nil)
+            existing.contentView = nil
+            panelWindow = nil
+            hostedPanelTheme = nil
+        }
+        let panel = Self.makePanel(theme: theme, sharingPrivacy: sharingPrivacy)
         panel.onTextInputFocused = { [weak self] in
             self?.activateForTextInputIfNeeded()
         }
@@ -1254,17 +1272,17 @@ final class MenuBarPanelController: NSObject {
     // MARK: - Outside Click, Screens & Preferences
 
     private func installPanelGeometryObservers(for panel: NSPanel) {
-        observers.append(NotificationCenter.default.addObserver(
+        panelGeometryObservers.append(NotificationCenter.default.addObserver(
             forName: NSWindow.didChangeScreenNotification, object: panel, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.handleScreenParametersChanged() }
         })
-        observers.append(NotificationCenter.default.addObserver(
+        panelGeometryObservers.append(NotificationCenter.default.addObserver(
             forName: NSWindow.didResignKeyNotification, object: panel, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.handlePanelDidResignKey() }
         })
-        observers.append(NotificationCenter.default.addObserver(
+        panelGeometryObservers.append(NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification, object: panel, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.hidePanel() }

@@ -24,8 +24,8 @@ macOS 菜单栏（Swift / AppKit + SwiftUI）与 Windows 托盘（Tauri + TypeSc
 ## 本地门禁与验证环境
 
 - **`git commit`（<0.5s）**：自动跑 `bash scripts/check.sh --lint-only`（密钥扫描、Git 身份、Swift 宏/并发崩溃守卫与 Ed25519 公钥一致性）。全量契约与脚本自检加 `--script-tests`。
-- **推 `main` / 开 PR 前**：非 UI 改动跑 `bash scripts/check.sh --changed`；**macOS 界面改动**在本机跑 `bash scripts/check.sh`。像素基准是 GitHub 托管的 `macos-26-intel`（Xcode 26.6，zh_CN），由 CI 的 `macos-test` 比对。本机默认跳过像素比对，汇总里的 `Snapshots` 跳过是预期结果。本机预览或录制用 `bash scripts/check.sh --snapshots` / `bash scripts/record_snapshots.sh`。更换该镜像或 Xcode 后必须重录。确认没有其他非预期的 `⚠️ 部分通过：跳过 ...`。
-- **专项检查**：工作流改动跑 `actionlint .github/workflows/*.yml`；维护者 Mac 未装 `cargo`/`rustc`，`windows/src-tauri` 原生层测试由云端 CI `windows-rust-test` 承担（Windows 宿主机跑 `cargo test --locked --manifest-path windows/src-tauri/Cargo.toml`）；Windows 隔离工作树跑前端检查用 `bash scripts/shared_windows_deps.sh run npm --prefix windows test`（勿手工反复 `ln -sfn` / `rm -rf windows/node_modules`）；单测提速用 `node windows/scripts/test-file.mjs tests/<file>.test.ts`（支持 `--test-name-pattern <pattern>` 只跑匹配用例）。
+- **推 `main` / 开 PR 前**：统一跑 `bash scripts/check.sh --changed`（macOS 改动会自动跑完 Swift 单元测试，不再要求每次 macOS 界面改动都额外全量跑无关的 Windows/脚本自检；跨端大改或发版前再跑全量 `bash scripts/check.sh`）。像素基准是 GitHub 托管的 `macos-26-intel`（Xcode 26.6，zh_CN），由 CI 的 `macos-test` 比对。本机默认跳过像素比对，汇总里的 `Snapshots` 跳过是预期结果。本机预览或录制用 `bash scripts/check.sh --snapshots` / `bash scripts/record_snapshots.sh`。更换该镜像或 Xcode 后必须重录。确认没有其他非预期的 `⚠️ 部分通过：跳过 ...`。
+- **专项检查**：工作流改动跑 `actionlint .github/workflows/*.yml`；核心层 `MijiaCore` 改动可在装有 OrbStack/Docker 的 Mac 上用 `docker run --rm -v "$PWD:/work" -w /work swift:6.1 bash scripts/linux-check/run.sh` 本地秒级复现 CI 的 `linux-core`；未装 `cargo`/`rustc` 时 `windows/src-tauri` 原生层测试由云端 CI `windows-rust-test` 承担（Windows 宿主机跑 `cargo test --locked --manifest-path windows/src-tauri/Cargo.toml`）；Windows 隔离工作树跑前端检查用 `bash scripts/shared_windows_deps.sh run npm --prefix windows test`（勿手工反复 `ln -sfn` / `rm -rf windows/node_modules`）；单测提速用 `node windows/scripts/test-file.mjs tests/<file>.test.ts`（支持 `--test-name-pattern <pattern>` 只跑匹配用例）。
 - **检索与跨端**：Windows 无 Swift 工具链时本机跑 `--lint-only`（或 `scripts/remote-swift-test.sh`）；本仓 Swift/Rust 无 LSP，引用检索用 `grep`。
 
 ## 领域约定与按需文档
@@ -45,9 +45,9 @@ macOS 菜单栏（Swift / AppKit + SwiftUI）与 Windows 托盘（Tauri + TypeSc
 
 ## 技能路由（`pstack` & Matt Pocock 工程套件）
 
-- **工程执行默认路由 `poteto-mode`**：涉及多文件修改、跨函数/模块签名调整、架构设计、根因未明的 Bug 或性能问题时，按当前宿主读取并执行 `poteto-mode`（本机 Antigravity / Codex 直接 `read_file` 读取 `~/.agents/skills/poteto-mode/SKILL.md` 与 `~/.agents/skill-catalog/pstack/docs/harness/antigravity.md`）；单文件明确小改或纯问答直接执行并在真实产物上验证。意图已明确时直入对应专项技能（`~/.agents/skill-catalog/pstack/skills/` 下的 `how`、`why`、`architect`、`arena`、`pstack-swarm`、`interrogate`、`pstack-tdd`、`no-comments`、`unslop`、`technical-writing`、`reflect`）。
-- **本机 Swarm 与 PR 盯梢路由**：多代理并行协作见 [`docs/agents/skill-routing.md`](docs/agents/skill-routing.md)；PR/CI 等待优先跑后台阻塞脚本 `bash scripts/pr-ready.sh --wait --max-codex-rounds 2 <pr>`（CI 通过后立即返回退出码 0/1/3，不用 LLM `schedule` 短周期轮询）。Antigravity Cloud Linux 容器仍使用 `Workspace: "inherit"`、`Model: "inherit"`（见 [`docs/agents/cursor-cloud.md`](docs/agents/cursor-cloud.md)）。
-- **议题分拣、规划拆票与双轴审查**：使用已安装的 Matt Pocock 工程技能（`triage`、`wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement`、`diagnosing-bugs`、`code-review`、`retro`；Antigravity Cloud 镜像别名带 `mp-` 前缀），与 [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md) 联动。
+- **工程执行默认路由 `poteto-mode`**：涉及多文件修改、跨函数/模块签名调整、架构设计、根因未明的 Bug 或性能问题时，**若本机已安装** `~/.agents/skills/poteto-mode/SKILL.md` 则按当前宿主读取执行（本机 Antigravity / Codex 同步读取 `~/.agents/skill-catalog/pstack/docs/harness/antigravity.md`）；未安装时或单文件明确小改/纯问答直接按常规工程流程执行并在真实产物上验证。意图已明确且对应技能存在时直入 `~/.agents/skill-catalog/pstack/skills/` 下的专项技能（`how`、`why`、`architect`、`arena`、`pstack-swarm`、`interrogate`、`pstack-tdd`、`no-comments`、`unslop`、`technical-writing`、`reflect`）。
+- **本机 Swarm 与 PR 盯梢路由**：多代理并行协作见 [`docs/agents/skill-routing.md`](docs/agents/skill-routing.md)；PR/CI 等待在 T3 Code 宿主优先用原生 `watch_pull_request`，在终端/子代理跑后台阻塞脚本 `bash scripts/pr-ready.sh --wait --max-codex-rounds 2 <pr>`（CI 通过后立即返回退出码 0/1/3，不用 LLM `schedule` 短周期轮询）。Antigravity Cloud Linux 容器仍使用 `Workspace: "inherit"`、`Model: "inherit"`（见 [`docs/agents/cursor-cloud.md`](docs/agents/cursor-cloud.md)）。
+- **议题分拣、规划拆票与双轴审查**：本机已安装时使用 Matt Pocock 工程技能（`triage`、`wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement`、`diagnosing-bugs`、`code-review`、`retro`；Antigravity Cloud 镜像别名带 `mp-` 前缀），与 [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md) 联动。
 
 ## 并发与 Runner 安全红线
 

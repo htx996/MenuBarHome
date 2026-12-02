@@ -35,16 +35,32 @@ fi
 
 remote_dir="${SWIFT_TEST_REMOTE_DIR:-\$HOME/.cache/menubarmijia-swift-test}"
 echo "同步工作树 -> $host:$remote_dir"
-# Mirror the local tree: a deleted or renamed file must not stay behind and compile. .build is the
-# only thing the remote keeps between runs.
-ssh -o BatchMode=yes "$host" \
-    "mkdir -p $remote_dir && cd $remote_dir && find . -mindepth 1 -maxdepth 1 ! -name .build -exec rm -rf {} +"
-tar -czf - \
-    --exclude=.git \
-    --exclude=.build \
-    --exclude=node_modules \
-    --exclude=windows/node_modules \
-    . | ssh -o BatchMode=yes "$host" "tar -xzf - -C $remote_dir"
+# Mirror the local tree while preserving .build and unchanged file mtimes when rsync is available,
+# so SwiftPM does true incremental rebuilds instead of recompiling untouched sources.
+if command -v rsync >/dev/null 2>&1 && ssh -o BatchMode=yes "$host" 'command -v rsync >/dev/null'; then
+    ssh -o BatchMode=yes "$host" "mkdir -p $remote_dir"
+    rsync -az --delete \
+        --exclude=.git \
+        --exclude=.build \
+        --exclude=node_modules \
+        --exclude=windows/node_modules \
+        --exclude=website/node_modules \
+        --exclude=scripts/linux-check/.build \
+        --exclude=scripts/linux-check/.work \
+        ./ "$host:$remote_dir/"
+else
+    ssh -o BatchMode=yes "$host" \
+        "mkdir -p $remote_dir && cd $remote_dir && find . -mindepth 1 -maxdepth 1 ! -name .build -exec rm -rf {} +"
+    tar -czf - \
+        --exclude=.git \
+        --exclude=.build \
+        --exclude=node_modules \
+        --exclude=windows/node_modules \
+        --exclude=website/node_modules \
+        --exclude=scripts/linux-check/.build \
+        --exclude=scripts/linux-check/.work \
+        . | ssh -o BatchMode=yes "$host" "tar -xzf - -C $remote_dir"
+fi
 
 # Quote each argument so a filter regex or a space reaches Swift intact.
 test_args=""

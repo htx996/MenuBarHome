@@ -12,15 +12,24 @@ final class ScreenSharingPrivacy {
         self.defaults = defaults
     }
 
+    var expectedSharingType: NSWindow.SharingType {
+        defaults.bool(forKey: Self.storageKey) ? .none : .readOnly
+    }
+
+    func windowMatchesPreference(_ window: NSWindow) -> Bool {
+        window.sharingType == expectedSharingType
+    }
+
     func register(_ window: NSWindow) {
         windows.add(window)
-        window.sharingType = defaults.bool(forKey: Self.storageKey) ? .none : .readOnly
+        window.sharingType = expectedSharingType
     }
 
     func setHidden(_ hidden: Bool) {
         defaults.set(hidden, forKey: Self.storageKey)
+        let target: NSWindow.SharingType = hidden ? .none : .readOnly
         for window in windows.allObjects {
-            window.sharingType = hidden ? .none : .readOnly
+            window.sharingType = target
         }
     }
 }

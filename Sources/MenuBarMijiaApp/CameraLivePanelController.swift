@@ -87,6 +87,7 @@ public final class CameraLivePanelController: NSObject, NSWindowDelegate {
 
     weak var store: HomeStore?
     private(set) var panelWindow: CameraFloatingPanel?
+    var sharingPrivacy: ScreenSharingPrivacy = .shared
     private var resolveTask: Task<Void, Never>?
     private var cancelledResolveTask: Task<Void, Never>?
     private(set) var snapshotLoopTask: Task<Void, Never>?
@@ -217,7 +218,12 @@ public final class CameraLivePanelController: NSObject, NSWindowDelegate {
         customURLInput = store.cameraCustomStreamURL(for: device.id) ?? ""
         isShowingURLConfig = false
 
-        let panel = panelWindow ?? makePanel()
+        if let existing = panelWindow, !sharingPrivacy.windowMatchesPreference(existing) {
+            existing.orderOut(nil)
+            existing.contentView = nil
+            panelWindow = nil
+        }
+        let panel = panelWindow ?? makePanel(sharingPrivacy: sharingPrivacy)
         panelWindow = panel
         panel.appearance = MenuBarPanelController.preferredAppearance()
         if !(panel.contentView is NSHostingView<CameraLivePanelView>) {

@@ -240,7 +240,7 @@ fi
 
 select_python_bin() {
     local cand
-    for cand in python3 python3.15 python3.14 python3.13 python3.12 python3.11 python3.10 python; do
+    for cand in python3.15 python3.14 python3.13 python3.12 python3.11 python3.10 python3 python; do
         if command -v "$cand" >/dev/null 2>&1; then
             printf '%s\n' "$cand"
             return 0

@@ -32,7 +32,23 @@ struct MacOSPrivacyAndHUDTests {
         #expect(createdWhileHidden.allSatisfy { $0.sharingType == .none })
         privacy.setHidden(false)
         #expect(!defaults.bool(forKey: ScreenSharingPrivacy.storageKey))
-        #expect((existing + createdWhileHidden).allSatisfy { $0.sharingType == .readOnly })
+        // macOS 27+ latches `NSWindow.sharingType == .none` on existing windows; verify either
+        // AppKit reverted them in place or `windowMatchesPreference` flags them for replacement.
+        for window in existing + createdWhileHidden {
+            #expect((window.sharingType == .readOnly) == privacy.windowMatchesPreference(window))
+        }
+        let createdAfterUnhide = makeWindows()
+        #expect(createdAfterUnhide.allSatisfy { $0.sharingType == .readOnly })
+
+        let controller = MenuBarPanelController()
+        controller.sharingPrivacy = privacy
+        privacy.setHidden(true)
+        let hiddenPanel = controller.ensurePanelWindow(theme: .classic)
+        #expect(hiddenPanel.sharingType == .none)
+        privacy.setHidden(false)
+        let visiblePanel = controller.ensurePanelWindow(theme: .classic)
+        #expect(visiblePanel.sharingType == .readOnly)
+        controller.uninstall()
     }
 
     @Test("The Emoji shortcut passes through before device and search shortcuts")
