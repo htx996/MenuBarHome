@@ -72,8 +72,18 @@ unsafe extern "system" fn on_power_broadcast(
         return 0;
     };
     match kind {
-        PBT_APMSUSPEND => emit_to_panel(&context.app, SYSTEM_SLEEP_SCRIPT),
+        PBT_APMSUSPEND => {
+            context
+                .app
+                .state::<crate::home_assistant::HaConnections>()
+                .set_power_suspended(true);
+            emit_to_panel(&context.app, SYSTEM_SLEEP_SCRIPT);
+        }
         PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND => {
+            context
+                .app
+                .state::<crate::home_assistant::HaConnections>()
+                .set_power_suspended(false);
             crate::network_monitor::notify_system_resume(&context.app);
             emit_to_panel(&context.app, SYSTEM_WAKE_SCRIPT);
         }
