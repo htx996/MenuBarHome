@@ -9,15 +9,20 @@
 #   3   CI passed, action needed on Codex (not triggered on subsequent push, or timed out after CI)
 #   124 Overall wait timeout exceeded
 #
+# In --wait mode, if GitHub has not created any CI workflow run for the PR head after
+# --ci-kick-after seconds (default 240; 0 disables), the script dispatches `ci.yml` on the
+# PR branch once per head. GitHub occasionally drops pull_request/push events; the dispatched
+# run attaches its checks to the same head commit, so the PR's check rollup still settles.
+#
 # Usage: bash scripts/pr-ready.sh [--wait] [--timeout <sec>] [--interval <sec>]
-#          [--max-codex-rounds <n>] [--codex-timeout <sec>] [--no-wait-codex] [--expect-head <sha>] <pr>
+#          [--max-codex-rounds <n>] [--codex-timeout <sec>] [--no-wait-codex] [--expect-head <sha>] [--ci-kick-after <sec>] <pr>
 set -euo pipefail
 export LC_ALL=C
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
-    echo "用法：bash scripts/pr-ready.sh [--wait] [--timeout <sec>] [--interval <sec>] [--max-codex-rounds <n>] [--codex-timeout <sec>] [--no-wait-codex] [--expect-head <sha>] <pr>" >&2
+    echo "用法：bash scripts/pr-ready.sh [--wait] [--timeout <sec>] [--interval <sec>] [--max-codex-rounds <n>] [--codex-timeout <sec>] [--no-wait-codex] [--expect-head <sha>] [--ci-kick-after <sec>] <pr>" >&2
     exit 2
 }
 
@@ -28,6 +33,7 @@ max_codex_rounds=0
 codex_timeout_sec=480
 no_wait_codex=0
 expect_head=""
+ci_kick_after_sec=240
 pr_number=""
 
 while [ "$#" -gt 0 ]; do
@@ -65,6 +71,11 @@ while [ "$#" -gt 0 ]; do
             expect_head="$2"
             shift 2
             ;;
+        --ci-kick-after)
+            [ "$#" -ge 2 ] || usage
+            ci_kick_after_sec="$2"
+            shift 2
+            ;;
         -*)
             usage
             ;;
@@ -84,7 +95,8 @@ fi
 if ! printf '%s\n' "$timeout_sec" | grep -Eq '^[0-9]+(\.[0-9]+)?$' \
     || ! printf '%s\n' "$interval_sec" | grep -Eq '^[0-9]+(\.[0-9]+)?$' \
     || ! printf '%s\n' "$codex_timeout_sec" | grep -Eq '^[0-9]+(\.[0-9]+)?$' \
-    || ! printf '%s\n' "$max_codex_rounds" | grep -Eq '^[0-9]+$'; then
+    || ! printf '%s\n' "$max_codex_rounds" | grep -Eq '^[0-9]+$' \
+    || ! printf '%s\n' "$ci_kick_after_sec" | grep -Eq '^[0-9]+$'; then
     usage
 fi
 if [ -n "$expect_head" ] && ! printf '%s\n' "$expect_head" | grep -Eq '^[0-9a-fA-F]{4,40}$'; then
@@ -192,10 +204,44 @@ if [ "$wait_mode" -eq 0 ]; then
     exit $?
 fi
 
+# Dispatch ci.yml once for a head that GitHub never started a CI run for. Best effort:
+# any gh failure just leaves the normal wait (and its timeout) in charge.
+kicked_heads=" "
+head_first_seen_epoch=""
+head_seen=""
+kick_ci_if_missing() {
+    [ "$ci_kick_after_sec" -gt 0 ] || return 0
+    local head ref repo runs now
+    head="$(gh pr view "$pr_number" --json headRefOid --jq .headRefOid 2>/dev/null)" || return 0
+    [ -n "$head" ] || return 0
+    now="$("$python_bin" -I -c 'import time; print(int(time.monotonic()))')"
+    if [ "$head" != "$head_seen" ]; then
+        head_seen="$head"
+        head_first_seen_epoch="$now"
+        return 0
+    fi
+    case "$kicked_heads" in *" $head "*) return 0 ;; esac
+    [ $((now - head_first_seen_epoch)) -ge "$ci_kick_after_sec" ] || return 0
+    repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)" || return 0
+    runs="$(gh api "repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${head}&per_page=1" --jq .total_count 2>/dev/null)" || return 0
+    if [ "$runs" != "0" ]; then
+        kicked_heads="${kicked_heads}${head} "
+        return 0
+    fi
+    ref="$(gh pr view "$pr_number" --json headRefName --jq .headRefName 2>/dev/null)" || return 0
+    kicked_heads="${kicked_heads}${head} "
+    if gh workflow run ci.yml --ref "$ref" >/dev/null 2>&1; then
+        echo "CI 未在 ${ci_kick_after_sec}s 内为 ${head:0:8} 启动，已手动触发 ci.yml（workflow_dispatch，ref=${ref}）" >&2
+    else
+        echo "CI 未为 ${head:0:8} 启动，手动触发 ci.yml 失败；请检查 Actions 状态" >&2
+    fi
+}
+
 start_epoch="$("$python_bin" -I -c 'import time; print(f"{time.monotonic():.3f}")')"
 last_screen=""
 while true; do
     status=0
+    kick_ci_if_missing
     last_screen="$(inspect_once "$pr_number" 1)" || status=$?
     if [ "$status" -ne 10 ]; then
         printf '%s\n' "$last_screen"
