@@ -391,7 +391,7 @@ extension HomeStore {
         lastReportedFacets.removeValue(forKey: removedId)
     }
 
-    private func filterPairedDeviceFacets(for pairedId: String, suppress: (FacetControl) -> Bool) {
+    private func filterPairedDeviceFacets(for pairedId: String, suppress: @MainActor (FacetControl) -> Bool) {
         guard let existingFacets = deviceFacets[pairedId] else { return }
         let keptFacets = existingFacets.filter { !suppress($0) }
         guard keptFacets.count != existingFacets.count else { return }

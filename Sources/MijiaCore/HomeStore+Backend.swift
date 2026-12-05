@@ -320,7 +320,7 @@ extension HomeStore {
                     snapshot.deviceTransportDiagnostics.removeValue(forKey: id)
                 }
             }
-            func pruneSuppressedFacets(for deviceId: String, suppress: (FacetControl) -> Bool) {
+            func pruneSuppressedFacets(for deviceId: String, suppress: @MainActor (FacetControl) -> Bool) {
                 guard let existing = snapshot.deviceFacets[deviceId] else { return }
                 let kept = existing.filter { !suppress($0) }
                 if kept.isEmpty { snapshot.deviceFacets.removeValue(forKey: deviceId) }
