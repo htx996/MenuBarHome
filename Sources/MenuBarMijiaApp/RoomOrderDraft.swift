@@ -342,7 +342,6 @@ extension LayoutUIState {
         }
     }
 
-    #if DEBUG
     /// Snapshot runs and UI tests build on the shared observable, so a previous session's draft must
     /// not leak into the next render.
     func resetForTesting() {
@@ -356,5 +355,4 @@ extension LayoutUIState {
         editingLocalLightGroup = nil
         isEditingLayoutRequested = false
     }
-    #endif
 }
