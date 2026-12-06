@@ -2,22 +2,38 @@
 
 ## 未发布
 
-## [1.5.1] - 2026-12-02
+## [1.5.1] - 2026-12-06
+
+### 新功能
+
+- **macOS 本地灯组**（[#659](https://github.com/jryang2026-code/MenuBarHome/pull/659)，[#662](https://github.com/jryang2026-code/MenuBarHome/pull/662)，[#678](https://github.com/jryang2026-code/MenuBarHome/pull/678)）：支持把 2–12 盏灯（含已标为灯的墙壁开关）跨房间、跨小米账号、跨米家与 Home Assistant 合并为一张仅存本机的虚拟灯组卡；支持齐开齐关与单次撤销（连续排队写入撤销时保留前序基线）、仅调已开启成员的亮度与色温滑块、可选折叠成员卡以及抽屉内单灯快捷开关。
+- **面板快捷筛选、引导提示与双端首启体验升级**（[#658](https://github.com/jryang2026-code/MenuBarHome/pull/658)，[#664](https://github.com/jryang2026-code/MenuBarHome/pull/664)–[#672](https://github.com/jryang2026-code/MenuBarHome/pull/672)）：
+  - 点击顶部「正在开启」计数摘要即可一键筛选当前开启的设备；macOS 新增更易发现的筛选 / 编辑入口、首次打开面板提示，并在短按高风险守护设备时说明长按确认操作。
+  - macOS 首次引导补齐 Home Assistant 局域网自动发现、分步获取令牌、未完成草稿保留与原地恢复，米家登录扫码自动启动，并修正未配置空状态、演示模式取消与重新打开提示。
+  - Windows 新增首次启动引导与托盘快捷提示，保存 Home Assistant 前先校验连通性、取消扫码时正确中止任务，并改进面板控件、空状态与演示引导。
+- **macOS 单架构 DMG 与原生架构自更新**（[#688](https://github.com/jryang2026-code/MenuBarHome/pull/688)，[#689](https://github.com/jryang2026-code/MenuBarHome/pull/689)）：除通用二进制 DMG 外，新增独立的 `arm64`（Apple Silicon）与 `x86_64`（Intel）单架构 DMG 及独立 Ed25519 签名更新清单（`-macos.update.json`）；新版 macOS 应用内更新自动下载本机原生架构包（Rosetta 2 安装也会自动切回原生 `arm64`），旧版客户端（`<= v1.5.0`）继续兼容通用包更新。
+
+### 性能与体积优化
+
+- **双端热路径、冷启动与后台能耗优化**（[#651](https://github.com/jryang2026-code/MenuBarHome/pull/651)–[#655](https://github.com/jryang2026-code/MenuBarHome/pull/655)，[#680](https://github.com/jryang2026-code/MenuBarHome/pull/680)，[#682](https://github.com/jryang2026-code/MenuBarHome/pull/682)–[#684](https://github.com/jryang2026-code/MenuBarHome/pull/684)）：
+  - macOS 改用纯 AppKit 入口、缓存面板偏好并降低待机内存分配；冷启动先显示缓存再后台刷新（SWR），Home Assistant 控制改走 WebSocket 并在休眠时挂起，米家云并行拉取并为 MIoT 规格缓存设置上限；进一步优化 `MijiaCore`（跨源去重、HA 摄取、MIoT 规格、本地口令解析、传感器历史）与 `HomeStore` / Classic SwiftUI 渲染热路径。
+  - Windows 接入休眠 / 熄屏事件、Home Assistant 实时推送与事件批处理、米家云 SWR；移除 `pinyin-pro` 改用本地排序查找表，优化 HA 增量合成、传感器历史防抖、DOM 协调器快路径与 Rust 宿主热路径。
+- **双端发布包体积瘦身**（[#643](https://github.com/jryang2026-code/MenuBarHome/pull/643)，[#652](https://github.com/jryang2026-code/MenuBarHome/pull/652)，[#681](https://github.com/jryang2026-code/MenuBarHome/pull/681)）：macOS 发布包改用 `-Osize` 与跨模块优化（CMO）、清理冗余图标并采用 ULMO 压缩；Windows 精简 Rust Release 编译配置并改用系统原生 TLS 根证书。
 
 ### 修复
 
 - **锁屏与全关更安全**（[#638](https://github.com/jryang2026-code/MenuBarHome/pull/638)，[#639](https://github.com/jryang2026-code/MenuBarHome/pull/639)）：macOS 批量操作和延后执行的多通道写入在 Mac 锁屏后立即停止，不再在锁屏状态下继续下发；Windows「全关」的设备范围、米家音量 / 档位 / 数值 / 风扇模式的写入目标与关闭确认规则对齐 macOS。
-- **多家庭与双源设备不再串台**（[#640](https://github.com/jryang2026-code/MenuBarHome/pull/640)，[#645](https://github.com/jryang2026-code/MenuBarHome/pull/645)，[#647](https://github.com/jryang2026-code/MenuBarHome/pull/647)）：米家账号下其他家庭的同型号设备不会再被错误合并到当前家庭的 Home Assistant 卡片；Windows 双源融合在设备状态过期时的选源与置顶规则对齐 macOS，同一账号下多个同名房间不再互相串房；macOS Home Assistant 局域网重试使用最新的米家设备标识。
+- **多家庭与双源设备不再串台**（[#640](https://github.com/jryang2026-code/MenuBarHome/pull/640)，[#645](https://github.com/jryang2026-code/MenuBarHome/pull/645)，[#647](https://github.com/jryang2026-code/MenuBarHome/pull/647)，[#657](https://github.com/jryang2026-code/MenuBarHome/pull/657)）：米家账号下其他家庭的同型号设备不会再被错误合并到当前家庭的 Home Assistant 卡片；双端同一账号下不同小米家庭的同名房间互不串房；Windows 双源融合在设备状态过期时的选源与置顶规则对齐 macOS；macOS Home Assistant 局域网重试使用最新的米家设备标识。
 - **凭据写入不丢数据**（[#642](https://github.com/jryang2026-code/MenuBarHome/pull/642)）：macOS 保存或补充米家 / Home Assistant 凭据时先重读钥匙串最新内容再合并，多个窗口或旧版凭据迁移同时写入时不会互相覆盖；钥匙串不可读时拒绝写入。
 - **本地口令更准**（[#644](https://github.com/jryang2026-code/MenuBarHome/pull/644)，[#631](https://github.com/jryang2026-code/MenuBarHome/pull/631)）：「主卧」「次卧」等卧室说法不再误命中另一间卧室（如「主卧」不再命中「小卧室」）；风扇风速按整词匹配（如「Airflow」不再被当成低档）；Windows 用口令打开空调时沿用原模式，不再一律切到制冷；中文回执补全「将」字并统一摇头文案。
-- **Windows 细节对齐 macOS**（[#641](https://github.com/jryang2026-code/MenuBarHome/pull/641)，[#646](https://github.com/jryang2026-code/MenuBarHome/pull/646)，[#635](https://github.com/jryang2026-code/MenuBarHome/pull/635)，[#633](https://github.com/jryang2026-code/MenuBarHome/pull/633)）：无法识别的 Home Assistant 地址显示「地址无法识别」，不再误报为已关闭；环境传感器需有温度或湿度读数才按环境卡显示；小爱音箱抽屉新增「放歌」「停闹钟」按钮；米家云持续读取失败时米家独占设备保留并标为离线，不再从面板消失；1.4.x 留下的无法播放的自定义流地址自动忽略并改用 Home Assistant 代理画面（修复已知问题 [#623](https://github.com/jryang2026-code/MenuBarHome/issues/623)）。
+- **Windows 细节对齐 macOS 与设置窗残影修复**（[#641](https://github.com/jryang2026-code/MenuBarHome/pull/641)，[#646](https://github.com/jryang2026-code/MenuBarHome/pull/646)，[#635](https://github.com/jryang2026-code/MenuBarHome/pull/635)，[#633](https://github.com/jryang2026-code/MenuBarHome/pull/633)，[#677](https://github.com/jryang2026-code/MenuBarHome/pull/677)）：无法识别的 Home Assistant 地址显示「地址无法识别」，不再误报为已关闭；环境传感器需有温度或湿度读数才按环境卡显示；小爱音箱抽屉新增「放歌」「停闹钟」按钮；米家云持续读取失败时米家独占设备保留并标为离线，不再从面板消失；1.4.x 留下的无法播放的自定义流地址自动忽略并改用 Home Assistant 代理画面（修复已知问题 [#623](https://github.com/jryang2026-code/MenuBarHome/issues/623)）；打开 Mica 设置窗时不再在背后继续渲染主面板，并移除陈旧的侧栏竖向指示条。
 - **停用记录损坏时可手动恢复**（[#634](https://github.com/jryang2026-code/MenuBarHome/pull/634)）：连接停用记录损坏后，可在设置里明确启用某一个连接来恢复，其余连接保持停用；凭据读不全时仍拒绝恢复。
-- **面板与摄像机细节**（[#632](https://github.com/jryang2026-code/MenuBarHome/pull/632)，[#645](https://github.com/jryang2026-code/MenuBarHome/pull/645)）：macOS 直接打字搜索不再丢失第一个字母；撤销横幅与提示条加底衬，不再透出底下卡片文字；批量口令预览只显示会变化的状态；切换摄像机时不再显示上一台的旧画面；位置未知的窗帘不再按相对步进调节。
+- **面板、空调与摄像机细节**（[#632](https://github.com/jryang2026-code/MenuBarHome/pull/632)，[#645](https://github.com/jryang2026-code/MenuBarHome/pull/645)，[#656](https://github.com/jryang2026-code/MenuBarHome/pull/656)，[#667](https://github.com/jryang2026-code/MenuBarHome/pull/667)）：macOS 直接打字搜索不再丢失第一个字母，对齐全宽卡片点击热区并防搜索回车误触发；不支持 `TURN_OFF` 的 Home Assistant 空调改用 `set_hvac_mode` 关机；修复 macOS 27 共享屏幕隐藏后偶发无法重新打开面板的问题；撤销横幅与提示条加底衬，不再透出底下卡片文字；批量口令预览只显示会变化的状态；切换摄像机时不再显示上一台的旧画面；位置未知的窗帘不再按相对步进调节。
 
 ### 内部
 
-- **安装包更小**（[#643](https://github.com/jryang2026-code/MenuBarHome/pull/643)）：macOS 发布包改用体积优化编译与 ULMO 压缩，DMG 约从 14.5 MB 降至 7.7 MB，仍为通用二进制，旧版应用内更新不受影响。
-- CI 前端测试并行化、文档改动按需运行与依赖更新（[#628](https://github.com/jryang2026-code/MenuBarHome/pull/628)，[#630](https://github.com/jryang2026-code/MenuBarHome/pull/630)，[#636](https://github.com/jryang2026-code/MenuBarHome/pull/636)，[#609](https://github.com/jryang2026-code/MenuBarHome/pull/609)）。
+- **共享配置合并、代码去重与静态 CI 守卫**（[#663](https://github.com/jryang2026-code/MenuBarHome/pull/663)，[#685](https://github.com/jryang2026-code/MenuBarHome/pull/685)–[#687](https://github.com/jryang2026-code/MenuBarHome/pull/687)，[#690](https://github.com/jryang2026-code/MenuBarHome/pull/690)–[#692](https://github.com/jryang2026-code/MenuBarHome/pull/692)）：将双端 `deviceProfiles.json`、`fallbackSpecs.json` 与静态策略表收敛至 `Shared/`，大幅精简 macOS / Windows 核心逻辑、UI 样板与测试夹具代码；新增版本元数据同步与已发布 `CHANGELOG` 不可变静态守卫，并清理过期文档与构建缓存。
+- **开发者实验与 CI 改进**（[#628](https://github.com/jryang2026-code/MenuBarHome/pull/628)，[#630](https://github.com/jryang2026-code/MenuBarHome/pull/630)，[#636](https://github.com/jryang2026-code/MenuBarHome/pull/636)，[#609](https://github.com/jryang2026-code/MenuBarHome/pull/609)，[#673](https://github.com/jryang2026-code/MenuBarHome/pull/673)–[#675](https://github.com/jryang2026-code/MenuBarHome/pull/675)）：新增默认关闭的开发者专用米家摄像机阶段 0 协议探测（CS2/TCP + MISS）；CI 前端测试并行化、文档改动按需运行与依赖更新。
 
 ## [1.5.0] - 2026-11-30
 
